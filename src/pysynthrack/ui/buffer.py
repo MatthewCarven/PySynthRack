@@ -127,6 +127,10 @@ def coerce_device_block(raw: object) -> str | int:
         return DEVICE_BLOCK_AUTO
 
 
+#: The ``buffers`` slider's top stop (the backend clamps to 2 .. 32).
+_MAX_SINK_BUFFERS = 32
+
+
 def _ms(samples: int, sample_rate: float) -> float:
     return 1000.0 * float(samples) / float(sample_rate)
 
@@ -136,6 +140,7 @@ def format_sink_buffer(
     stream: tuple[int, int | None, str] | None = None,
     sample_rate: float | None = None,
     late: int | None = None,
+    swing: tuple[int, int | None] | None = None,
 ) -> str:
     """Ring readout for the buffered sink's node.
 
@@ -171,6 +176,12 @@ def format_sink_buffer(
     With ``late`` (2026-11-21) the first line ends ``late N``: callbacks
     PortAudio flagged as an output underflow -- the DEVICE's own audio
     layer ran short, which ``under`` (the ring running dry) cannot see.
+    With ``swing`` (2026-11-22) -- the backend's ``(swing, wanted)`` for
+    the stream (``NumpyBackend.snapshot_sink_swing``) -- a ring too small
+    for the fill's measured swing gets a last line saying so and what to
+    set: ``ring short: swing 81.3 ms - try buffers 4`` (``raise
+    buffer_size`` past 32). ``wanted`` is ``None`` while the ring holds
+    twice the swing, and the text is then unchanged.
     ASCII only: the node font has no wider glyph coverage.
     """
     if stream is not None and stream[1] is None:
@@ -201,6 +212,16 @@ def format_sink_buffer(
     if stream is not None and stream[1] != stream[0]:
         got = "auto" if stream[1] == 0 else str(stream[1])
         line += f"\ndevice block {got} - {stream[0]} would not open"
+    if swing is not None and swing[1] is not None:
+        size = (
+            f"{_ms(swing[0], sample_rate):.1f} ms" if sample_rate
+            else str(swing[0])
+        )
+        fix = (
+            f"try buffers {swing[1]}" if swing[1] <= _MAX_SINK_BUFFERS
+            else "raise buffer_size"
+        )
+        line += f"\nring short: swing {size} - {fix}"
     return line
 
 

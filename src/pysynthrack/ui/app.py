@@ -7527,6 +7527,13 @@ class App:
             lates = {}
         if not isinstance(lates, dict):
             lates = {}
+        swing_hook = getattr(self.backend, "snapshot_sink_swing", None)
+        try:
+            swings = swing_hook() if swing_hook is not None else {}
+        except Exception:
+            swings = {}
+        if not isinstance(swings, dict):
+            swings = {}
         # The readout's time line wants a real rate (a stub backend has none).
         sink_sr = getattr(self.backend, "sample_rate", None)
         if isinstance(sink_sr, bool) or not isinstance(sink_sr, (int, float)):
@@ -7557,7 +7564,8 @@ class App:
                 else:
                     color = self._SINK_BUF_OK_RGBA
             try:
-                dpg.set_value(label, format_sink_buffer(entry, stream, sink_sr, late))
+                dpg.set_value(label, format_sink_buffer(
+                    entry, stream, sink_sr, late, swings.get(mid)))
                 dpg.configure_item(label, color=color)
             except Exception:
                 stale.append(mid)

@@ -6531,6 +6531,68 @@ counts the ring running dry, so a stutter with `under` holding still and
 another host API for that device. A `late` tick flashes amber like the
 others.
 
+**Drops, and the ring's swing** (2026-11-22). A `drop` is a push that
+found the ring full: the oldest unread audio is skipped, and it is heard as
+a click. The render and the device don't call back one block at a time,
+they come in bursts. On the laptop this was measured on, the main stream
+(MME) renders three 512 blocks back to back, so 1536 frames land at once,
+and DirectSound pulls one or two 1024 blocks at a time. The fill rises and
+falls by up to ~3,600 frames (82 ms) every second with nothing else going
+on. That is the **swing**, and the ring has to hold it: governed to half
+full, a ring wants twice the swing, one swing of room each way. At
+`buffer_size` 2048 × `buffers` 2 (4096 frames) there is 2048 of room above
+half, the swing needs nearly all of it, and the governor's own corrections
+spill the rest over the top: about one drop every 10 s, no underruns
+(Matthew's `under 0 drop 3 late 0`). At `buffers` 4 the same streams ran
+clean.
+
+The sink measures its swing and says when the ring is short, on a last line
+of the readout:
+
+```
+buffer 44% (1795/4096)  under 0  drop 3  late 0
+queued 40.7 of 92.9 ms  dev block 1024 = 23.2 ms
+ring short: swing 82.0 ms - try buffers 4
+```
+
+The swing is how far the fill moved in any half second since the stream's
+first second. It is counted on a level that never clips, so a ring too small
+to hold it still measures it. A half second with a hiccup in it is left out:
+a gap of over 100 ms between two renders or two device callbacks, when the
+GIL or a render held things up. Otherwise one freeze would ask for a ring
+big enough to ride it for good; the `drop` counter still shows what it cost.
+The suggestion is the `buffers` count whose ring holds twice the swing
+(`raise buffer_size` past 32). The line is absent while the ring is big
+enough, and it starts over with the counters at every Start.
+
+Freezes are the other cause of drops. With the GIL held both streams stop,
+and afterwards each catches up in a burst. A ring rides a freeze about as
+long as its cushion (half the ring, in ms): measured, 6144 frames rode
+freezes up to about 60 ms, 8192 up to 70 to 100 ms, and 16384 up to about
+200 ms. Another program loading every core caused no drops at all.
+
+Measured on the laptop (2026-11-22: Realtek, main stream on MME, silent
+streams, every combination of host API × `device_block` 512 / 1024 / 2048
+x main buffer 256 / 512 / 1024), the swing was 2,400 to 4,700 frames
+everywhere. The smallest ring that rode each recording with no drop or
+underrun was 1.0 to 1.75 times its swing. The host API matters more for
+latency than the ring, because each layer keeps its own buffer below the
+sink. At main buffer 512:
+
+| sink layer | `device_block` | layer's own latency | swing | a ring that holds it | layer + cushion |
+|---|---|---|---|---|---|
+| DirectSound | 1024 | 240 ms | 82 ms | 2048 × 4 | 333 ms |
+| MME | 1024 | 186 ms | 83 ms | 2048 × 4 | 279 ms |
+| WASAPI | 1024 | 46 ms | 71 ms | 1024 × 7 | 127 ms |
+| WASAPI | 512 | 23 ms | 59 ms | 1024 × 6 | 93 ms |
+
+A governed sink adds its stretch's ~100 ms to every row. On that laptop
+WASAPI with `device_block` 512, `buffer_size` 1024 and `buffers` 6 holds the
+swing for under a third of DirectSound's latency. For more freeze headroom
+raise `buffers`: each extra 1024 block adds ~12 ms of cushion. WASAPI in
+shared mode only opens at the rate Windows has the device set to (it was
+44.1 kHz there).
+
 **`device_block`: the device's chunk apart from the cushion** (2026-11-20,
 decision #2). `buffer_size` does two jobs by default: it sizes the ring
 (8× it) *and* is the block the device is asked for. `device_block`
@@ -6598,7 +6660,7 @@ reason; that sink is silent and the rest of the patch plays on.
 | `cv_depth` | `1.0` | 0 … 2 | Knob units per CV unit, shared by `pan_cv` and `width_cv`. |
 | `device` | `""` | `host API: device name` | Target output device; `""` = system default (drains to master). A named device routes the sink to its own OutputStream; changing it re-routes **live**. Since 2026-11-21 the list shows one entry per host API, e.g. `DirectSound: Speakers 2 (Realtek HD Audio output)`, and the sink opens exactly that entry (see *Choosing the host API* below). |
 | `buffer_size` | `512` | 64 … 8192 | Block size of this sink's own output stream, independent of the global buffer (whose slider tops out at 1024 — the 2048/4096/8192 stops are sink-only); the ring holds `buffers` × it (8 by default). Read at stream open; a live change rebuilds only this stream. A device that refuses it runs the stream on a smaller block with the ring unchanged, and says so (see *When the device refuses the buffer size*). Out-of-range values are clamped. |
-| `buffers` | `8` | 2 … 32 | (2026-11-21) How many `buffer_size` blocks the ring holds — a slider. The ring starts half full, so the cushion and the latency are `buffers / 2 × buffer_size`: fewer for tight monitoring, more to ride out a busy machine. 8 is the old fixed count (and keeps the old stream key). Live; the stream is rebuilt, primed half full of the new ring. Out-of-range values are clamped; junk reads as 8. |
+| `buffers` | `8` | 2 … 32 | (2026-11-21) How many `buffer_size` blocks the ring holds — a slider. The ring starts half full, so the cushion and the latency are `buffers / 2 × buffer_size`: fewer for tight monitoring, more to ride out a busy machine. Too few for the machine's swing, and the readout says `ring short` with the count to try (see *Drops, and the ring's swing*). 8 is the old fixed count (and keeps the old stream key). Live; the stream is rebuilt, primed half full of the new ring. Out-of-range values are clamped; junk reads as 8. |
 | `device_block` | `auto` | auto · 64 … 8192 | (2026-11-20) The block asked of the device, apart from the ring: `auto` = `buffer_size` (as before), or a size of its own — e.g. `buffer_size` 4096 for the cushion with `device_block` 512 for the chunk. The ring never holds less than two device blocks. Live, like `buffer_size`; junk reads as `auto`, numbers are clamped. |
 
 ---

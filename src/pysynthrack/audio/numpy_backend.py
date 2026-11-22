@@ -101,6 +101,19 @@ _MIN_FALLBACK_BLOCK = 256
 # size is the host's choice and unknown in advance, and a tiny buffer_size's
 # 8 x 64 ring could be smaller than one host callback.
 _AUTO_RING_MIN = 8 * 1024
+# The fill's swing (see _DeviceOutput.swing, 2026-11-22): measured in windows
+# of this many seconds of device pulls, after the stream's first this-many
+# seconds (its start-up fill), and the ring wants this many times it.
+# Twice held every one of 27 combinations measured on the laptop (host API x
+# device block x main block): the smallest ring that rode each recording
+# with no drop or underrun was 1.0 .. 1.75 times its swing (2.0 only where
+# the two-device-block floor already set the ring).
+_SWING_WINDOW_S = 0.5
+_SWING_SETTLE_S = 1.0
+_SWING_RING_FACTOR = 2
+# A gap this long between two pushes or two device callbacks (or four of that
+# block, if longer) marks a hiccup, and its window is left out of the swing.
+_SWING_HICCUP_S = 0.1
 
 
 def _open_ladder(asked: int) -> list[int]:
@@ -233,6 +246,34 @@ class _DeviceOutput:
         # ran short (a late callback -- an MME hiccup, GIL contention), which
         # the ring's own ``_underruns`` cannot see. Shown as ``late N``.
         self._late = 0
+        # The fill's SWING (2026-11-22, Matthew's drops at buffers 2): how far
+        # the level moves under this machine's push and pull pattern. Hosts
+        # call back in bursts -- on the laptop the main MME stream renders
+        # three 512 blocks back to back (1536 frames at once) and DirectSound
+        # often pulls two 1024 blocks together -- so the fill swings by up to
+        # 3584 frames even with the ratio held at 1, and a 4096 ring cannot
+        # hold that. Counted on a VIRTUAL level (+n per push, -frames per
+        # callback) that never clips, so a ring too small for the swing still
+        # measures it. Each window is half a second of pulls; the first
+        # second is skipped (the streams' own start-up fill is not the
+        # steady pattern); ``_swing`` is the widest window since then. A
+        # window with a HICCUP in it -- a gap between two pushes or two
+        # callbacks over _SWING_HICCUP_S (or four of that block, if longer):
+        # the GIL or a render held up, then a catch-up burst on each side --
+        # is not counted. Quiet gaps never passed 72 ms in 27 measured
+        # combinations; held, one freeze since Start would ask for a ring
+        # sized to ride it for good. The drop counter still shows its cost.
+        self._vlevel = 0
+        self._vhi = 0
+        self._vlo = 0
+        self._wpulled = 0
+        self._swing_window = max(1, int(sample_rate * _SWING_WINDOW_S))
+        self._settle = int(sample_rate * _SWING_SETTLE_S)
+        self._swing = 0
+        self._clock = time.perf_counter
+        self._t_push: float | None = None
+        self._t_pull: float | None = None
+        self._hiccup = False
         self._lock = threading.Lock()
         self._stream: Any = None
 
@@ -324,6 +365,11 @@ class _DeviceOutput:
             return
         cap = self._capacity
         with self._lock:
+            v = self._vlevel + n               # the swing's unclipped level
+            self._vlevel = v
+            if v > self._vhi:
+                self._vhi = v
+            self._t_push = self._gap_check(self._t_push, n)
             dropped = n > cap                  # oversize block loses its head
             if n >= cap:
                 block = block[n - cap:]
@@ -364,6 +410,8 @@ class _DeviceOutput:
         if status and getattr(status, "output_underflow", False):
             self._late += 1
         with self._lock:
+            if frames > 0:
+                self._track_swing(int(frames))
             n = min(self._avail, frames)
             if n < frames:
                 if self._primed:
@@ -398,6 +446,58 @@ class _DeviceOutput:
         """
         with self._lock:
             return (self._avail, self._capacity, self._underruns, self._drops)
+
+    def _gap_check(self, last: float | None, n: int) -> float:
+        """Flag a hiccup if this push / pull of ``n`` came longer after the
+        last one of its kind than a quiet gap ever is; returns now (lock
+        held)."""
+        now = self._clock()
+        if last is not None and now - last > max(
+            _SWING_HICCUP_S, 4.0 * n / self._sample_rate
+        ):
+            self._hiccup = True
+        return now
+
+    def _track_swing(self, frames: int) -> None:
+        """One callback's pull on the swing's virtual level (lock held)."""
+        v = self._vlevel - frames
+        self._vlevel = v
+        if v < self._vlo:
+            self._vlo = v
+        self._t_pull = self._gap_check(self._t_pull, frames)
+        self._wpulled += frames
+        if self._wpulled >= self._swing_window:
+            if self._settle > 0:
+                self._settle -= self._wpulled
+            elif not self._hiccup:
+                width = self._vhi - self._vlo
+                if width > self._swing:
+                    self._swing = width
+            self._vhi = self._vlo = v
+            self._wpulled = 0
+            self._hiccup = False
+
+    def swing(self) -> int:
+        """The widest the fill has moved in any half second of pulls since
+        the stream's first second, in samples (0 until measured), leaving
+        out half seconds with a hiccup in them (see __init__). The ring
+        has to hold it: governed to half full, it wants
+        :data:`_SWING_RING_FACTOR` times this (see :meth:`wanted_blocks`)."""
+        with self._lock:
+            return self._swing
+
+    def wanted_blocks(self) -> int | None:
+        """How many ring blocks (the sink's ``buffers``) this machine's
+        swing wants, or ``None`` while the ring already holds it or nothing
+        is measured yet. The ring wants :data:`_SWING_RING_FACTOR` x the
+        swing: half full, that leaves one swing of room either way."""
+        with self._lock:
+            swing = self._swing
+            cap = self._capacity
+        need = _SWING_RING_FACTOR * swing
+        if swing <= 0 or need <= cap:
+            return None
+        return max(2, -(-need // max(1, self.ring_block)))
 
     def close(self) -> list[str]:
         """Stop the stream and ALWAYS release it; return what went wrong.
@@ -437,6 +537,11 @@ class _DeviceOutput:
             self._underruns = 0
             self._drops = 0
             self._primed = False
+            self._vlevel = self._vhi = self._vlo = self._wpulled = 0
+            self._settle = int(self._sample_rate * _SWING_SETTLE_S)
+            self._swing = 0
+            self._t_push = self._t_pull = None
+            self._hiccup = False
         self._late = 0
         return errors
 
@@ -3293,6 +3398,24 @@ class NumpyBackend(
             dev_out = outs.get(key) if key is not None else None
             if dev_out is not None:
                 result[m.id] = int(getattr(dev_out, "_late", 0))
+        return result
+
+    def snapshot_sink_swing(self) -> dict[int, tuple[int, int | None]]:
+        """GUI hook: per routed sink, its stream's measured fill swing and
+        the ``buffers`` count that swing wants, as ``(swing, wanted)`` --
+        ``wanted`` is ``None`` while the ring already holds twice the swing
+        (or nothing is measured yet). See :meth:`_DeviceOutput.swing`
+        (2026-11-22: Matthew's drops at ``buffers`` 2). Same keying as
+        :meth:`snapshot_sink_buffers`."""
+        outs = self._device_outputs
+        if not outs or self._patch is None:
+            return {}
+        result: dict[int, tuple[int, int | None]] = {}
+        for m in self._patch.modules.values():
+            key = self._stream_key(m)
+            dev_out = outs.get(key) if key is not None else None
+            if dev_out is not None and hasattr(dev_out, "swing"):
+                result[m.id] = (int(dev_out.swing()), dev_out.wanted_blocks())
         return result
 
     def snapshot_sink_buffers(self) -> dict[int, tuple[int, int, int, int]]:
