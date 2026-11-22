@@ -6593,6 +6593,13 @@ raise `buffers`: each extra 1024 block adds ~12 ms of cushion. WASAPI in
 shared mode only opens at the rate Windows has the device set to (it was
 44.1 kHz there).
 
+Most of that latency comes from defaults, not from Python. The main stream
+opens on MME at 209 ms, and its three-block bursts are most of the swing.
+Moved to WASAPI in a probe, the main output fell to 23 ms and the sink's
+swing halved. A staged plan to get the rest (pick the main stream's host
+API, an auto ring, a resampling governor, the device callback off the GIL)
+is in [low-latency-plan.md](low-latency-plan.md). It is not built.
+
 **`device_block`: the device's chunk apart from the cushion** (2026-11-20,
 decision #2). `buffer_size` does two jobs by default: it sizes the ring
 (8× it) *and* is the block the device is asked for. `device_block`
