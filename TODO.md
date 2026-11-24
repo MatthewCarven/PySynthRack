@@ -552,6 +552,27 @@ likeliest to sound different come first.
       *Update:* **BUILT AND ON MAIN 2026-11-11** (16c5ba8; the 11-18 exe
       has it): both sides now cut every grain at the same spot. Still open:
       his ears and the desktop check under load.
+- [ ] **Buffered speaker drops at `buffers` 2** (Matthew's screenshot,
+      2026-11-22: `drop 3` at buffer_size 2048, device_block 1024, buffers
+      2, DirectSound, `auto_govern` on). *Diagnosed* in a subsession: the
+      host APIs call back in bursts. The main MME stream renders 3 x 512 at
+      once, and DirectSound pulls 2 x 1024, so the fill swings about 82 ms.
+      A 4096 ring primed half full has 46 ms of room above the middle, and
+      the drop-oldest overrun is the click. No governor setting fixes
+      buffers 2. **Workaround:** `buffers` 4, or for low latency
+      `WASAPI: Speakers (Realtek(R) Audio)` with device_block 512,
+      buffer_size 1024, buffers 6 (about 93 ms against about 333 ms). The
+      default 512 x 8 is also a 4096 ring and short on the laptop.
+      **Landed 2026-11-25 (e77ef64):** the sink measures its swing, and the
+      node adds `ring short: swing N ms - try buffers M` when the ring holds
+      less than twice it. Still open:
+      - [ ] **EYES:** the `ring short` line shows on the node about a second
+            after Start at buffers 2, says buffers 4, and goes away at 4.
+      - [ ] The opt-in auto ring (grow to twice the swing by itself). Held
+            at Matthew's word.
+      - [ ] `docs/low-latency-plan.md`: a staged build plan, planned and
+            not built. It's on `claude/nifty-rubin-d0ab53` (bb39125), not on
+            main.
 - [x] **Two pitch_shifters, one per side, drift left against right**
       (found 2026-11-19 in a planning session, on Matthew's patch:
       file_player -> parametric_eq x2 -> pitch_shifter x2 -> tape x2 ->

@@ -46,6 +46,46 @@ was counted at df7b46c for this snapshot, not copied from an entry.
 
 ---
 
+## 2026-11-22..25 — the buffered speaker's drops: a ring short of the swing
+
+Matthew sent a screenshot of his real patch with `drop 3` on the buffered
+speaker (buffer_size 2048, device_block 1024, `buffers` 2, DirectSound,
+`auto_govern` on) and asked for a subsession on the drops. The red `x183` /
+`x189` on his meter beside it were his own doing: the source was at 1.0
+with two +12 dB bass bells, about +22 dB at 20-25 Hz. He usually runs the
+source at 0.35.
+
+**Cause** (the subsession measured on real streams on the laptop, playing
+silence): the host APIs call back in bursts. The main MME stream renders
+three 512 blocks back to back, and DirectSound often pulls two 1024 blocks
+together, so the fill swings by about 3,600 frames (82 ms) even with the
+stretch held at 1. A 4096 ring primed half full has 2048 frames above the
+middle; a burst over the top skips the oldest audio, which is the click. At
+his settings that was 3 drops and no underruns in 40 quiet seconds. Replaying
+the recorded timing showed no governor setting fixes buffers 2; each one
+swaps drops for underruns. Freezes inside the app cause drops too, and a ring
+rides out a freeze about as long as its cushion. Across 27 combinations (host
+API x device block x main buffer), a ring twice the swing always held. The
+best low-latency setting on the laptop was WASAPI at device_block 512,
+buffer_size 1024, buffers 6.
+
+**Built and landed** (e77ef64, cherry-picked from `claude/nifty-rubin-d0ab53`
+on his "Yes, land it"): `_DeviceOutput` measures the swing on a level that
+never clips. It uses half-second windows after the first second, and leaves
+out windows with a hiccup (a gap over 100 ms). The node then adds `ring short:
+swing N ms - try buffers M` when the ring holds less than twice the swing.
+Audio is unchanged. `tests/test_sink_swing.py` (24). The supervisor's checks:
+the 287 sink/buffered/warping/UI-buffer tests pass on the branch and again on
+main, and ruff is clean. The session's full suite run passed (6242). An
+independent bursty schedule run through the real ring measured 70 ms and
+suggested buffers 3, as designed. It did not drop at buffers 2, which fits
+the session's finding that a ring needs 1.0-1.75 times the swing; the real
+82 ms swing wasn't replayed here (its recordings sit in its notes folder).
+Not seen in the real app yet. Held: the opt-in auto ring (his word). On the
+branch, not on main: `docs/low-latency-plan.md` (bb39125).
+
+---
+
 ## 2026-11-21 — stale param-widget ids after a patch load
 
 Found while testing Exposure (the remote-inspection tool) against the
