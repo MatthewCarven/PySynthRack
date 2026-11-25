@@ -570,9 +570,10 @@ likeliest to sound different come first.
             after Start at buffers 2, says buffers 4, and goes away at 4.
       - [ ] The opt-in auto ring (grow to twice the swing by itself). Held
             at Matthew's word.
-      - [ ] `docs/low-latency-plan.md`: a staged build plan, planned and
-            not built. It's on `claude/nifty-rubin-d0ab53` (bb39125), not on
-            main.
+      - [ ] [`docs/low-latency-plan.md`](docs/low-latency-plan.md): a staged
+            build plan, planned and not built (on main 2026-11-25, 8de211d).
+            Its first step, a `main_host_api` setting, is the big lever: the
+            main stream on WASAPI fell from 209 ms to 23 ms in a probe.
 - [x] **Two pitch_shifters, one per side, drift left against right**
       (found 2026-11-19 in a planning session, on Matthew's patch:
       file_player -> parametric_eq x2 -> pitch_shifter x2 -> tape x2 ->

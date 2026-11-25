@@ -81,8 +81,10 @@ independent bursty schedule run through the real ring measured 70 ms and
 suggested buffers 3, as designed. It did not drop at buffers 2, which fits
 the session's finding that a ring needs 1.0-1.75 times the swing; the real
 82 ms swing wasn't replayed here (its recordings sit in its notes folder).
-Not seen in the real app yet. Held: the opt-in auto ring (his word). On the
-branch, not on main: `docs/low-latency-plan.md` (bb39125).
+Not seen in the real app yet. Held: the opt-in auto ring (his word). The
+plan doc `docs/low-latency-plan.md` landed later the same day on his "Yes,
+land it" (bb39125 cherry-picked as 8de211d, docs only, identical to the
+branch). Planned, not built.
 
 ---
 
