@@ -1,0 +1,36 @@
+# Flags: C0b app shell
+
+Paths are relative to the repo clone; "code" means HEAD 486bbe9. "Probe" means I ran `_add_param_widget` against a stub of the GUI toolkit that records calls (scratch script outside the repo); it was not checked in a live window.
+
+## Likely bugs
+- **The `;` key does nothing, and five names in the bindable-key list can never be produced.** The note map asks for `mvKey_Semicolon` and skips the key when the toolkit lacks it (`src/pysynthrack/ui/app.py:209-220`). The raw-key list also offers `Space`, `Semicolon`, `Apostrophe`, `Equal` and `Backtick` (`ui/app.py:238-245`). DearPyGui's constant lists, both in the 1.x docs and in the current (2.x) docs, have none of those names: the keys are `Colon`, `Spacebar`, `Quote`, `Plus` and `Tilde`. So only 16 note keys sound: E5 at octave 4 is unreachable, `cv_gates.e5` can never fire from the keyboard, and `;` cannot be bound. The fix is to add `Colon` to both maps. Taken from the toolkit docs; not checked in a live window.
+- **Opening a patch while audio runs leaves the Buffer slider greyed out.** `_load_patch_from` stops the backend and relabels the button, but never re-enables the slider (`ui/app.py:6959-6963`). Only Stop in `_on_toggle_audio` does that (`ui/app.py:6566-6572`), so the slider stays dead until one more Start/Stop.
+- **Delete has no text-field guard.** The global Delete handler (`ui/app.py:667-671`, `6458-6469`) fires while a path field is being edited, so a forward-delete there also deletes whatever nodes or cables are selected. Backspace was removed as a delete key in commit 0edbc3e (`ui/app.py:672-676`); Delete was left as it was.
+- **The wheel nudge sends two multi-control rows to the wrong parameter.** Each parameter row is registered under the last widget created in it (`ui/app.py:850-854`). On `chord`, the wheel over the `interval_4` drag writes `interval_1`: the bank is drawn in one row (`ui/app.py:3429-3447`), and the screen shows `interval_4` moving while the patch does not. On `quantizer`, the wheel over the B checkbox writes `custom_c` (`ui/app.py:3030-3048`). Found by the probe.
+- **Ctrl+drag detach probably leaves a ghost cable.** `_on_link_deleted` drops the cable from the patch but does not delete the link item; its comment says the toolkit removes the drawing (`ui/app.py:4798-4810`). DearPyGui's node-editor docs show the delink callback deleting the link itself. If they are right, a detached cable stays drawn and connected-looking while the patch has dropped it, and redrawing it may be refused as a duplicate. Unverified.
+- **An engine render crash is invisible in the GUI.** The backend prints to stderr and writes a crash file (`audio/numpy_backend.py:2597-2640`), but the GUI loop polls nothing for it (`ui/app.py:497-511`). In the windowed exe, stderr is thrown away (`packaging/entry.py:56-75`), so the user hears silence with no clue. A status message would fix it.
+- **In the one-file exe, Open and Save start in the temporary extraction folder.** Both dialogs default to `examples_dir()` (`ui/app.py:278`, `706`, `718`), which in a one-file build is `sys._MEIPASS` (`_resources.py:23-44`). That folder is deleted when the app exits, so a patch saved there without navigating away is lost.
+- **A failed Open leaves the canvas blank with the old patch still loaded.** The canvas is cleared before `load_patch` can raise (`ui/app.py:6965-6969`). Already flagged in C0a; listed here because it is shell behaviour.
+- **The GUI ignores `--patch`, `--seconds` and `--mono`.** The GUI branch just calls `gui_main()` (`__main__.py:97-100`), which always auto-loads `hello_sine.json`, yet the help text describes `--patch` without saying it is CLI-only (`__main__.py:24-27`).
+- **Save as with the `.*` filter makes a bad file name.** The toolkit hands back the typed name with `.*` glued on (documented at `ui/app.py:5142-5143`); `_on_save_selected` then appends `.json` (`ui/app.py:6619-6624`), giving `name.*.json`, which Windows rejects ("Save failed").
+
+## Unverified, depends on the toolkit
+- **Self-patching from the editor.** The node editor library is believed to refuse a link between two pins of one node, silently. E§1.5 says self-patching is legal, and file-loaded self-patches (e.g. `examples/krell_feedback.json`, see `TODO.md:350`) display and work. A port should decide whether the editor allows it.
+- **Stuck notes on focus loss.** The docstring of `_all_keyboards_notes_off` mentions focus loss (`ui/app.py:6324-6326`), but it is only called on Stop and on clearing the editor (`ui/app.py:6569`, `7040`). Whether the toolkit sends key releases when the window loses focus is untested; if it does not, a held note or gate sticks.
+
+## Decide for the port
+- **New and Open treat the transport differently.** New keeps audio running and compiles the empty patch (`ui/app.py:6594-6600`); Open stops audio and does not restart it (`ui/app.py:6959-6963`).
+- **CLI play ignores the saved buffer size.** It always runs at 512 (`cli.py:79`, using `pick_backend` defaults), while the GUI uses `settings.json` (`ui/app.py:367-369`).
+- **A bad `PYSYNTHRACK_BACKEND` kills startup.** An unknown value raises `ValueError` (`audio/__init__.py:34-40`). The GUI calls `pick_backend` in `App.__init__` (`ui/app.py:286`), so the user gets a crash report and exit code 1 with no window. The CLI catches only `RuntimeError` (`cli.py:78-82`), so it prints a raw traceback.
+- **`sampler.level` and `vowel.mix` get an unbounded drag.** They fall to the generic float fallback with no range or format (`ui/app.py:4734-4741`), so there are no limits and no wheel nudge. Probably oversights. Found by the probe.
+- **The status text sits in the toolbar row** (`ui/app.py:551-558`), so a long message pushes the Zoom, Buffer and readout controls to the right, possibly off-screen.
+
+## Doc and code disagreements (the chapter follows the code)
+- `docs/MODULES.md:686` says there are 17 home-row keys, `A` to `;`, covering C4 to E5, and `docs/MODULES.md:744` gives `Semicolon` as an example bindable key. See the first bug.
+- The module files written in parallel assume the `;` key works and that the dead names can be bound: `modules/keyboard.md:34` and `modules/cv_keyboard.md:45` ("C4…E5"), `modules/cv_gates.md:2`, `:43`, `:55`, and `modules/key_trigger.md:31` (lists `Semicolon`, `Space`, `Apostrophe`, `Equal`, `Backtick`). These need aligning with app-shell §3.2 and §3.4.
+- `README.md:8` and `:17` say 101 modules and Sources (22); the registry has 102 and Sources has 23. `README.md:15`, "Fixed the backspace key too", means Backspace no longer deletes.
+- `settings.py:8-10` calls per-patch window geometry "planned"; it is implemented in `patch.ui["window"]`.
+
+## Packaging notes
+- `pysynthrack-cli.spec:26` bundles only `examples`, not `packaging/icon.ico`, and skips the ffmpeg collection (compare `pysynthrack.spec:51-57`, `87-99`). The console exe has no window icon at runtime and decodes only WAV unless a system ffmpeg is installed.
+- The impulse-response and sample WAVs are git-ignored (`examples/irs/.gitignore`, `examples/samples/.gitignore`). The exe contains them only if the generator scripts were run before the build (`pysynthrack.spec:54` packs the whole folder).

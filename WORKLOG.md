@@ -46,6 +46,84 @@ was counted at df7b46c for this snapshot, not copied from an entry.
 
 ---
 
+## 2026-11-26 — docs/spec/: a functional spec for a C# or C++ rebuild
+
+Matthew asked for an overview of what every module does, but not how, with a
+view to rebuilding the synth in C# or C++. Helpers were allowed, at most five
+at a time.
+
+**What landed** (docs, plus one tool):
+- `docs/spec/README.md`: how to read the spec, the per-module layout, how to
+  keep it current, and the module index by category, generated from each
+  file's summary line.
+- `docs/spec/engine-and-conventions.md`: the contract every module file
+  assumes:
+  - the patch model and the JSON format, with a worked example;
+  - signal kinds, pitch CV (C4 = 0 V), gates and the cv_depth rule;
+  - cabling and late cables;
+  - voice buffers of 1–16 rows, and what each module does when the row
+    counts differ;
+  - engine timing and state lifetime, the output path, and the readouts
+    as defined quantities;
+  - the house invariants, written as requirements for a port.
+- `docs/spec/app-shell.md`: the editor, menus and toolbar, the note-key
+  map and saved key names, parameter editing, settings, errors, the CLI and
+  packaging.
+- `docs/spec/modules/<type>.md`: all 102 types (about 9,100 lines), one
+  layout each. Each covers ports, parameters (exact keys, JSON defaults,
+  range, unit), behaviour, node UI, persistence and reconstruction notes.
+- `docs/spec/FINDINGS.md`: 146 issues the extraction turned up in the
+  reference: 7 that silence or corrupt output, 59 other bugs, 19 conventions
+  to settle, 44 doc drifts and 17 porting notes. `docs/spec/extraction/`
+  keeps the raw flags and reviews behind it, verbatim.
+- `tools/spec_check.py` has three commands. `check` holds every module
+  file's port and parameter rows to the registry (names, kinds, defaults).
+  `skeleton <type>` writes a new module's starting file. `index` rebuilds
+  the README index. MODULES.md's new-module recipe gains step 8 for the
+  spec file, and README.md links the spec.
+
+**How it was made.** Skeletons were generated from the registry with every
+port and parameter row pre-filled. The interface tables therefore cannot
+drift from the code, and a rebuild that keeps the names loads today's
+patches. Eleven module batches and two chapter helpers filled them from
+MODULES.md, the renderers, the UI widgets and the tests. Where docs and
+code disagreed, the code won, and edge cases were confirmed by running the
+reference. Three fresh reviewers then checked 50 modules claim by claim and
+read all 102. They fixed about 35 errors and 4 gaps; the biggest was the
+`pitch_shifter` latency rule. They also applied seven amendments to the
+engine chapter and found 10 more bugs. A merge pass folded about 220 flags
+into FINDINGS.md, keeping every file:line.
+
+**Decisions** (mine, and open to change):
+- The spec lives in the repo rather than a Claude Doc, so a port session can
+  read it beside the code.
+- It describes the reference as it behaves, bugs included; FINDINGS.md says
+  which behaviours not to copy.
+- It is exact at 486bbe9. `spec_check` catches interface drift but not
+  behaviour drift, which is why the recipe step exists.
+
+**The findings that matter most** (FINDINGS.md §1–2):
+- **Row-count crash:** voice buffers with different row counts crash the
+  render, silencing the whole patch, in `vca`, `matrix_mixer`,
+  `oscillator`, `supersaw`, `wavetable_morph`, `distortion`, `waveshaper`
+  and `sample_hold`. Keyboard audio into a VCA driven by a `chord` envelope
+  (4 rows) is enough. The GUI says nothing when this happens.
+- **NaN latch:** a single NaN latches a dozen modules (oscillators,
+  `delay`, `resampler`, `limiter`, `noise_gate`, `slew`, `audio_to_cv`,
+  `meter` …).
+- **State inherited on Open:** opening a patch inherits runtime state from
+  the previous one wherever the id and type match.
+- **MIDI reopen:** `midi_input` on the auto device reopens the port at every
+  compile, which cuts held notes.
+- **Dead `;` key:** DearPyGui has no `mvKey_Semicolon`. Checked on
+  DearPyGui 2.3.1.
+
+**Checks:** `tools/spec_check.py check` passes all 102 files, `ruff check`
+is clean, and `test_docs_coverage` is green. TODO.md gains the top 12
+defects under Open defects and three calls under Decisions.
+
+---
+
 ## 2026-11-22..25 — the buffered speaker's drops: a ring short of the swing
 
 Matthew sent a screenshot of his real patch with `drop 3` on the buffered

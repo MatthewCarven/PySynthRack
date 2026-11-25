@@ -71,8 +71,10 @@ Fixed the backspace key too
   suite (~5,400 tests — no audio device or display required).
 
 See **[docs/MODULES.md](docs/MODULES.md)** for the full per-module reference,
-**[TODO.md](TODO.md)** for the roadmap, and **[docs/architecture.md](docs/architecture.md)**
-for the design write-up.
+**[TODO.md](TODO.md)** for the roadmap, **[docs/architecture.md](docs/architecture.md)**
+for the design write-up, and **[docs/spec/](docs/spec/README.md)** for the
+language-neutral functional spec: what every module does, written for a
+rebuild in C# or C++.
 
 <img width="1266" height="793" alt="image" src="https://github.com/user-attachments/assets/60918d8e-b21c-46fd-a0d4-768854ec9ee6" />
 

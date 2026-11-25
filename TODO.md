@@ -449,6 +449,32 @@ likeliest to sound different come first.
 
 ## Open defects
 
+*From the spec extraction (2026-11-26); § numbers point into [docs/spec/FINDINGS.md](docs/spec/FINDINGS.md):*
+- [ ] **Mismatched voice row counts silence everything** — e.g. keyboard audio
+      into a `vca` with a 4-row chord envelope; pick one rule. §1.2, §3.2
+- [ ] **A render crash is silent in the GUI** — say so in the status bar; a
+      recompile clears the latch, but the next block fails again. §1.1
+- [ ] **Scrub NaN/inf on per-sample CV and audio paths** — one bad sample
+      sticks in the oscillators, delay, limiter, EQs and more. §1.5, §1.6
+- [ ] **Opening a patch inherits the old patch's runtime state** — clock
+      phase, sequencer step, loops, a meter's NaN; start fresh. §2.1
+- [ ] **Delete fires while a path field is being edited** — the selected
+      nodes go too, and note keys play while typing. §2.43
+- [ ] **One-file exe: Open and Save start in the temp folder** — a patch
+      saved there is gone when the app exits. §2.52
+- [ ] **`midi_input` on the auto device reopens at every compile** — any
+      edit while playing cuts held notes and resets the wheels. §2.9
+- [ ] **`pitch_shifter`'s dry drifts after any shift change** — a partial
+      `mix` slaps back once the pitch has moved. §2.31
+- [ ] **A failed `convolver` IR load retries every block, unreported** — a
+      new loader thread each block. §2.36
+- [ ] **The `;` key is dead** — add `Colon` to both key maps and pick its
+      saved name. §2.42, §3.14
+- [ ] **Changing octave while a key is held strands the note** — keyboard,
+      cv_keyboard, midi_input. §2.10
+- [ ] **Leaving `mix` 0 replays stale audio** — convolver, tape,
+      distortion, waveshaper, freq_shifter. §2.30
+
 *Block-size exactness (the recurring defect class):*
 - [ ] **`delay_freeze_stutter.json` is not exact across block sizes**
       (found 2026-11-11 while verifying the delay build). On main
@@ -629,6 +655,23 @@ likeliest to sound different come first.
 ## Decisions waiting on Matthew
 
 Calls, not bugs: each waits on a yes, a no or a which.
+
+*From the spec extraction (2026-11-26):*
+- [ ] **C# or C++?** The contract for the rebuild is written in `docs/spec/`:
+      102 module files plus the engine and app-shell chapters. It doesn't
+      depend on either language. Patch files stay compatible if the rebuild
+      keeps the keys and port names.
+- [ ] **Settle the conventions the modules disagree on**
+      (`docs/spec/FINDINGS.md` §3), once, for the Python and the rebuild
+      alike: sum vs mean for multi-voice CVs, six different row-count
+      mismatch rules, seed 0 (unseeded or deterministic), CV inputs without
+      a depth knob, bypasses that freeze their detectors, and the saved
+      name for the `;` key.
+- [ ] **Hold the spec in CI?** A `tests/test_spec_coverage.py` that runs
+      `tools/spec_check.py check`, like `test_docs_coverage`, would fail any
+      commit that changes a module's ports, keys or defaults without
+      touching its spec file. For now it is a recipe step (MODULES.md
+      step 8).
 
 *From the seventh batch (2026-10-12):*
 - [x] **`adsr`: exact stage TIMES?** Both paths end a stage when the

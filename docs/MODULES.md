@@ -383,6 +383,13 @@ The path, end to end:
    [example appendix](#appendix-example-patches). Bump the module counts in
    `README.md`, and move the spec to the appendix of `docs/MODULE_IDEAS.md`
    with its ship line.
+8. **The functional spec**, `docs/spec/modules/<type>.md`: what the module
+   does, not how, for the rebuild in another language. Start from
+   `python tools/spec_check.py skeleton <type> > docs/spec/modules/<type>.md`,
+   fill every gap, then run `python tools/spec_check.py index` and
+   `python tools/spec_check.py check <type>`. A behaviour change to an
+   existing module updates its spec file in the same commit (see
+   [docs/spec/README.md](spec/README.md)).
 
 **House invariants.** Every module holds these, or pins a tolerance and
 says why:
