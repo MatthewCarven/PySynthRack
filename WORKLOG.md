@@ -46,6 +46,37 @@ was counted at df7b46c for this snapshot, not copied from an entry.
 
 ---
 
+## 2026-11-27 — rebuild decision D1: gate ports become cv ports
+
+Matthew's design call for the C# / C++ rebuild, talked through in chat: drop
+the `gate` kind, make every gate port a cv port, and set the gate threshold
+on the module, shown on the node.
+
+- **Decided:**
+  - a threshold pair per module rather than a single threshold, so noise
+    can't chop a gate (`gate_high` 0.6 and `gate_low` 0.4, the `schmitt`
+    module's semantics);
+  - one pair per module; 28 of the 42 modules with gate inputs have just
+    one;
+  - a voice buffer into a mono gate input is high while any row is high.
+    Rows are compared before combining, not summed;
+  - gate outputs stay exactly 0/1;
+  - wires from gate and trigger outputs, the clock's included, get their
+    own colour;
+  - `audio` stays its own kind.
+- **The clock:** Matthew's "brief blip" clock already exists: evenly spaced
+  pulses, with `pulse_width` as the length. Under D1 its output is cv. Keep
+  the default at 0.5:
+  - 36 example clock cables use the pulse length, 12 of them into
+    `adsr.gate`, and a blip would turn those notes into plucks;
+  - a blip into a cv input read once per block arrives at under a tenth of
+    its height.
+- **Recorded in** `docs/spec/rebuild-decisions.md` (new). Engine §3.2 and
+  §4.1 and the README point to it, and the open points are in TODO.md under
+  Decisions.
+- Nothing in the Python changes. Under D1, existing patches load and sound
+  the same.
+
 ## 2026-11-26 — docs/spec/: a functional spec for a C# or C++ rebuild
 
 Matthew asked for an overview of what every module does, but not how, with a

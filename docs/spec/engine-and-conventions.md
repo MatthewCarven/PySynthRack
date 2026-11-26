@@ -157,6 +157,8 @@ The editor writes `zoom` and `window` on every save, and `node_positions` whenev
 | Note-source gates | Block-constant: they change only at block starts (§6.3). |
 | Voice-buffer gate into a mono gate input | Summed (§5.4), so it reads high while any voice is high. |
 
+> **Rebuild:** decision D1 makes gate ports cv ports, each module carrying a threshold pair (`gate_high` / `gate_low`) in place of the fixed 0.5, and compares voice rows before combining them. See [rebuild-decisions.md](rebuild-decisions.md).
+
 ### 3.3 Velocity
 - A `cv` in 0…1. `midi_input.velocity_cv`: raw velocity/127 through the optional per-key calibration, per slot, block-constant, held for the slot's life (0 on empty slots). `keyboard` plays every note at 1.0 and has no velocity output.
 - `vel`-style inputs scale a hit by max(0, value at the trigger's sample), latched per hit; a voice buffer collapses to its **loudest row** at that sample unless the module is voice-aware for that input.
@@ -201,6 +203,8 @@ No depth knob: calibrated pitch inputs (`oscillator.freq_cv`, `kick_drum.pitch_c
 
 ### 4.1 Kinds and fan-out
 Only same-kind ports connect; the bridge modules (`audio_to_cv`, `cv_to_audio`, `cv_to_frequency`, `schmitt`) convert. An output may feed any number of inputs; every consumer reads the same buffer, so there is no splitter.
+
+> **Rebuild:** under D1, gate ports become cv ports, so any cv output can feed a gate input. Audio stays separate ([rebuild-decisions.md](rebuild-decisions.md)).
 
 ### 4.2 One cable per input
 The editor refuses a second cable into a fed input; summing needs `mixer`, `combiner`, `cv_combiner` or `matrix_mixer`. A file that does carry two cables into one input loads both: the **first in cable-list order** feeds the input, the second is ignored for the signal but still counts for render ordering and loop detection.

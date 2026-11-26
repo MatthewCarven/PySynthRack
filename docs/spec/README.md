@@ -24,6 +24,9 @@ parameters, 475 ports.
    conventions the modules disagree on (decide them once), docs that have
    drifted, and notes a porter needs. The module files describe the code as
    it behaves, bugs included, so read this alongside them.
+5. [rebuild-decisions.md](rebuild-decisions.md): deliberate departures from
+   the reference for the rebuild, decided as we go. Where an entry
+   changes something, it wins over the rest of the spec.
 
 Every module file has the same layout:
 

@@ -673,6 +673,12 @@ Calls, not bugs: each waits on a yes, a no or a which.
       touching its spec file. For now it is a recipe step (MODULES.md
       step 8).
 
+*From the rebuild design (2026-11-27), recorded in [docs/spec/rebuild-decisions.md](docs/spec/rebuild-decisions.md):*
+- [ ] **D1, gate ports become cv ports: three points still open.**
+      Rebuild only, or try it in the Python first? How the threshold pair
+      shows on the node? Clock wires in the gate colour, or a colour of
+      their own?
+
 *From the seventh batch (2026-10-12):*
 - [x] **`adsr`: exact stage TIMES?** Both paths end a stage when the
       per-sample sum reaches its target, so a 20 ms attack can take
