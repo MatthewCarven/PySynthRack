@@ -679,6 +679,9 @@ Calls, not bugs: each waits on a yes, a no or a which.
       shows its threshold pair as two small fields next to the gate jacks
       (0.6 / 0.4). Every gate and trigger wire, clocks included, gets one
       colour of its own, apart from cv and audio.
+- [ ] **D2, several audio devices in one patch (proposed 2026-11-27): what
+      sets the timing?** An audio device (default: the main output), or the
+      processor clock as well? The trade-offs are in the D2 entry.
 
 *From the seventh batch (2026-10-12):*
 - [x] **`adsr`: exact stage TIMES?** Both paths end a stage when the

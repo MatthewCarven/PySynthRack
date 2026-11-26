@@ -104,3 +104,68 @@ separate kind adds nothing beyond the refused cable.
    0.6 and 0.4.
 3. **Wire colours:** one colour for every gate and trigger wire, clocks
    included, distinct from cv and audio.
+
+## D2 — Several audio devices at once, mixed in one patch
+
+**Status:** proposed 2026-11-27 (Matthew). One point is open: what sets
+the timing.
+
+**Scope:** the rebuild.
+
+**Why.** The reference opens one main stereo output and one input device
+(1–2 channels, chosen by the first `mic_input`). It adds an extra stereo
+stream for each routed speaker sink (engine §6.6). Matthew wants several
+multi-channel devices in one patch, for example three 4-channel inputs and
+one or two outputs, all mixed together.
+
+### What it is
+
+- **Device modules.** There is one input module and one output module per
+  audio device. Channel jacks open as they are needed: there is always one
+  spare jack beyond those in use (4 connected, 5 shown), up to the device's
+  channel count, at most 8.
+- **One timing source drives the patch.** Each time it ticks, the whole
+  patch renders one block. Every module renders once per block, so a clock
+  nobody hears keeps time and every channel stays sample-aligned.
+- **Every other device follows through its own buffer.** A resampler nudges
+  that device's audio slightly faster or slower so its buffer holds a
+  steady fill. Nothing drops out or runs dry. The cost is a fixed delay of
+  a few milliseconds per following device.
+- **Timing across devices.**
+  - Channels on one device are sample-aligned.
+  - Channels on different devices sit a steady few milliseconds apart; a
+    delay trim per device can close the gap.
+  - Mics recording the same source belong on one interface.
+- **Inside the patch**, every channel is an ordinary signal, and mixing is
+  ordinary patching.
+- **Audio system: WASAPI**, which opens any number of devices at once.
+  ASIO normally allows one device at a time.
+- **Clock measurements (proposed).** Every device callback is timestamped
+  with the processor's high-resolution counter. That measures each device's
+  real sample rate and timing jitter against one neutral reference, which
+  is still relative to the motherboard's crystal.
+  - A readout shows the figures.
+  - The resamplers use them to lock on quickly.
+  - They diagnose drops without hand measurement.
+
+### Open: what sets the timing
+
+Matthew would like to pick the timing source per patch, with the processor
+clock as one of the options.
+
+- **An audio device** (default: the main output). Its hardware calls back
+  once per block, which is the steadiest heartbeat a PC offers for audio.
+  That device needs no resampler; every other device follows.
+- **The processor clock.**
+  - No device is privileged.
+  - Every device, the main output included, then follows through a
+    resampler and buffer.
+  - Rendering runs on a timer, and Windows wakes timer threads late by up
+    to a millisecond or more under load. Riding that out needs extra
+    buffering, which adds latency.
+  - It is no more accurate. The counter comes from the motherboard's
+    crystal, the same class of part as a sound card's, typically within
+    ±20–50 ppm. The RTC is the 32 kHz watch crystal that keeps the date
+    while the PC is off, and it isn't used for fine timing.
+  - Devices drift apart by about 1–2 samples a second at 44.1 kHz whichever
+    one leads.

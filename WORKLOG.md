@@ -46,6 +46,30 @@ was counted at df7b46c for this snapshot, not copied from an entry.
 
 ---
 
+## 2026-11-27 — rebuild decision D2 proposed: several audio devices in one patch
+
+Matthew wants several multi-channel devices mixed in one patch, for example
+three 4-channel inputs and one or two outputs.
+
+- **Proposed:**
+  - one input and one output module per device, with one spare channel jack
+    beyond those in use, up to the device's channel count (at most 8);
+  - one timing source pulls the patch once per block;
+  - every other device follows through a buffer with a resampler, so
+    nothing drops out, at a few milliseconds of fixed delay each;
+  - WASAPI rather than ASIO.
+- **Open: the timing source.** Matthew asked for a per-patch choice that
+  includes the processor clock. I pushed back on making the processor clock
+  the conductor:
+  - every device would then need a resampler;
+  - timer wake-ups jitter, which costs extra buffering;
+  - the counter is just another crystal, no more accurate than a sound
+    card's.
+  I suggested it as the referee instead: timestamp every device callback
+  to measure each device's real rate and jitter.
+- Recorded in `docs/spec/rebuild-decisions.md` (D2). TODO.md has the open
+  point.
+
 ## 2026-11-27 — rebuild decision D1: gate ports become cv ports
 
 Matthew's design call for the C# / C++ rebuild, talked through in chat: drop
