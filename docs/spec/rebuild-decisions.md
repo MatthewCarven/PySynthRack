@@ -184,3 +184,31 @@ decided 2026-11-20, not built) settled several things that carry over:
 Following devices are corrected by varispeed, that note's "bend" actuator.
 At drift of ±50 ppm the pitch moves by under a tenth of a cent, so the
 note's pitch-preserving "hold" actuator isn't needed for drift.
+
+## R3 — The rebuild is written in C# (.NET 10)
+
+**Status:** decided 2026-11-27 (Matthew).
+
+**Where:** `C:\Users\Admin\Desktop\-=Programming=-\CSynthRack`.
+
+**Why C# over C++:**
+- **It fits the current setup.** The .NET SDK looks already installed, and
+  no C++ compiler toolchain is needed.
+- **It is quicker to work in.** It is closer to Python in feel, and the
+  debugging is friendlier.
+- **It is fast enough,** given the real-time rule below.
+
+**Consequences:**
+- **The real-time rule.** Code on the audio thread never allocates, never
+  takes a lock and never does I/O. Allocation is what lets the garbage
+  collector pause playback, so buffers and per-voice state are created
+  before audio starts and reused.
+- **Target .NET 10**, the current long-term-support release, supported
+  through November 2028. Support for .NET 8 and 9 ended on 10 November
+  2026.
+- **Libraries to confirm when the skeleton is built:**
+  - NAudio for WASAPI and several devices at once (R2);
+  - ImGui.NET plus an imnodes binding for the node editor. These are the
+    same Dear ImGui and imnodes libraries DearPyGui is built on, so the
+    editor can match the current one.
+- **C++ stays possible later.** The spec is language-neutral.

@@ -657,10 +657,10 @@ likeliest to sound different come first.
 Calls, not bugs: each waits on a yes, a no or a which.
 
 *From the spec extraction (2026-11-26):*
-- [ ] **C# or C++?** The contract for the rebuild is written in `docs/spec/`:
-      102 module files plus the engine and app-shell chapters. It doesn't
-      depend on either language. Patch files stay compatible if the rebuild
-      keeps the keys and port names.
+- [x] **C# or C++? C#, decided 2026-11-27** (R3 in
+      [docs/spec/rebuild-decisions.md](docs/spec/rebuild-decisions.md)).
+      The rebuild lives in `CSynthRack`, next to this project, and
+      targets .NET 10.
 - [ ] **Settle the conventions the modules disagree on**
       (`docs/spec/FINDINGS.md` §3), once, for the Python and the rebuild
       alike: sum vs mean for multi-voice CVs, six different row-count

@@ -46,6 +46,26 @@ was counted at df7b46c for this snapshot, not copied from an entry.
 
 ---
 
+## 2026-11-27 — rebuild decision R3: C#
+
+Matthew chose C# for the rebuild ("C# it is"), in a new folder,
+`C:\Users\Admin\Desktop\-=Programming=-\CSynthRack`. I seeded it with a
+README (where the spec lives and the order to read it in), CLAUDE.md (the
+working agreement plus a project note), a worklog and a roadmap. `git init`
+there is Matthew's to run.
+
+- **Why C#:**
+  - it fits the setup: the .NET SDK looks installed, and no C++ toolchain is
+    needed;
+  - it is quicker to work in;
+  - it is fast enough, provided the audio thread never allocates, locks or
+    does I/O. That is the real-time rule recorded in R3.
+- **Target:** .NET 10, the current long-term-support release. Support for
+  .NET 8 and 9 ended on 10 November 2026.
+- **To confirm when the skeleton is built:**
+  - NAudio for WASAPI and several devices at once;
+  - ImGui.NET plus an imnodes binding, the libraries under DearPyGui.
+
 ## 2026-11-27 — rebuild decision R2: several audio devices in one patch
 
 Matthew wants several multi-channel devices mixed in one patch, for example
