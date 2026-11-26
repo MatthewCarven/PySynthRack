@@ -674,10 +674,11 @@ Calls, not bugs: each waits on a yes, a no or a which.
       step 8).
 
 *From the rebuild design (2026-11-27), recorded in [docs/spec/rebuild-decisions.md](docs/spec/rebuild-decisions.md):*
-- [ ] **D1, gate ports become cv ports: three points still open.**
-      Rebuild only, or try it in the Python first? How the threshold pair
-      shows on the node? Clock wires in the gate colour, or a colour of
-      their own?
+- [x] **D1, gate ports become cv ports: decided 2026-11-27.** It applies
+      to the rebuild only, and the Python keeps its `gate` kind. Each module
+      shows its threshold pair as two small fields next to the gate jacks
+      (0.6 / 0.4). Every gate and trigger wire, clocks included, gets one
+      colour of its own, apart from cv and audio.
 
 *From the seventh batch (2026-10-12):*
 - [x] **`adsr`: exact stage TIMES?** Both paths end a stage when the

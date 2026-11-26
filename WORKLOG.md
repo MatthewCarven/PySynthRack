@@ -61,8 +61,11 @@ on the module, shown on the node.
   - a voice buffer into a mono gate input is high while any row is high.
     Rows are compared before combining, not summed;
   - gate outputs stay exactly 0/1;
-  - wires from gate and trigger outputs, the clock's included, get their
-    own colour;
+  - three wire colours, one each for audio, cv and gate; every gate and
+    trigger wire, clocks included, takes the gate colour;
+  - the pair shows as two small fields next to the gate jacks;
+  - the change is for the rebuild only, and the Python keeps its `gate`
+    kind;
   - `audio` stays its own kind.
 - **The clock:** Matthew's "brief blip" clock already exists: evenly spaced
   pulses, with `pulse_width` as the length. Under D1 its output is cv. Keep
@@ -72,8 +75,7 @@ on the module, shown on the node.
   - a blip into a cv input read once per block arrives at under a tenth of
     its height.
 - **Recorded in** `docs/spec/rebuild-decisions.md` (new). Engine §3.2 and
-  §4.1 and the README point to it, and the open points are in TODO.md under
-  Decisions.
+  §4.1 and the README point to it. TODO.md holds it as a decided item.
 - Nothing in the Python changes. Under D1, existing patches load and sound
   the same.
 

@@ -8,8 +8,9 @@ describe the reference's ports, so read them through these entries.
 
 ## D1 — Gate ports become cv ports, with a threshold pair on each module
 
-**Status:** decided 2026-11-27 (Matthew). Three points are still open; they
-are listed at the end of this entry.
+**Status:** decided 2026-11-27 (Matthew), with every point settled.
+
+**Scope:** the rebuild only. The Python reference keeps its `gate` kind.
 
 **Why.** In the reference a `gate` port takes only gate cables. A CV such as
 an LFO, an envelope follower or a sequencer lane can trigger something only
@@ -49,12 +50,14 @@ separate kind adds nothing beyond the refused cable.
 - **Gate outputs** still emit exactly 0.0 / 1.0. Because they are cv now,
   they can also drive ordinary cv inputs: a clock stepping a filter, or a
   gate opening a VCA.
-- **On the node**, the pair is shown (layout: open point 2).
-- **Gate wires get their own colour** (Matthew). The port keeps a "gate"
-  role tag that is used for display only; cabling ignores it. A cable
-  takes the colour of its source jack's role, so wires from the clock and
-  the other gate and trigger outputs stand out from cv wires. Open point 3
-  covers whether clock wires get a colour of their own.
+- **On the node**, the pair shows as two small fields next to the gate
+  jacks, preset to the defaults.
+- **Three wire colours: audio, cv and gate** (Matthew). The port keeps a
+  "gate" role tag that is used for display only; cabling ignores it. A
+  cable takes the colour of its source jack's role. Every gate and
+  trigger wire shares the gate colour, the clock's and its dividers'
+  included, so timing wires stand apart from cv and audio. There is no
+  separate clock colour.
 - **`schmitt` stays.** It is still the way to make one clean gate from a CV
   with its own thresholds and feed it to several modules.
 
@@ -93,13 +96,11 @@ separate kind adds nothing beyond the refused cable.
   arrives at under a tenth of its height. For modulation, use a wider pulse
   or a per-sample input.
 
-### Open points
+### Settled
 
-1. **Rebuild only, or try it in the Python first** to get the feel?
-   Recommended: rebuild only. Retrofitting the Python touches 42 modules'
-   renderers, the node UI and their tests.
-2. **How the pair shows on the node:** two small fields beside the gate
-   jacks, or tucked into an expandable section.
-3. **Clock wires:** the same colour as every other gate wire, or a colour
-   of their own? A colour of their own needs a separate "clock" role on the
-   clock-type outputs (`clock`, `clock_divider` …).
+1. **Scope:** the rebuild only. The Python version keeps its `gate`
+   kind, so its 42 modules and their tests stay as they are.
+2. **On the node:** two small fields next to the gate jacks, preset to
+   0.6 and 0.4.
+3. **Wire colours:** one colour for every gate and trigger wire, clocks
+   included, distinct from cv and audio.
