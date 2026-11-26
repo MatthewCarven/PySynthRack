@@ -674,14 +674,17 @@ Calls, not bugs: each waits on a yes, a no or a which.
       step 8).
 
 *From the rebuild design (2026-11-27), recorded in [docs/spec/rebuild-decisions.md](docs/spec/rebuild-decisions.md):*
-- [x] **D1, gate ports become cv ports: decided 2026-11-27.** It applies
+- [x] **R1, gate ports become cv ports: decided 2026-11-27.** It applies
       to the rebuild only, and the Python keeps its `gate` kind. Each module
       shows its threshold pair as two small fields next to the gate jacks
       (0.6 / 0.4). Every gate and trigger wire, clocks included, gets one
       colour of its own, apart from cv and audio.
-- [ ] **D2, several audio devices in one patch (proposed 2026-11-27): what
-      sets the timing?** An audio device (default: the main output), or the
-      processor clock as well? The trade-offs are in the D2 entry.
+- [x] **R2, several audio devices in one patch: decided 2026-11-27.** The
+      timing comes from any audio device, picked per patch (default: the
+      main output). The processor clock is the referee, timestamping every
+      device callback. The processor clock as the timing source is left out
+      of the first version; see the talk-through under Plan together
+      first.
 
 *From the seventh batch (2026-10-12):*
 - [x] **`adsr`: exact stage TIMES?** Both paths end a stage when the
@@ -797,6 +800,21 @@ Calls, not bugs: each waits on a yes, a no or a which.
 
 Matthew wants to scope and plan these with Claude in a planning
 session before anything is built. Don't build ahead.
+
+- [ ] **Clocks beyond R2, for the rebuild: talk it through first**
+      (Matthew, 2026-11-27: "actually talk with me on this"). Four ideas,
+      with the R2 entry in
+      [docs/spec/rebuild-decisions.md](docs/spec/rebuild-decisions.md) as
+      the starting point:
+      - the processor clock as a timing source after all;
+      - each source's timing as a signal you can patch, e.g. a device
+        module's measured rate as a cv output;
+      - a stretch output that follows an external clock: Paulstretch for
+        extreme stretches, a finer method near 1×. A live input can't be
+        played slower forever without falling behind, so it would stretch
+        a captured slice;
+      - independent loops running on their own device clocks (clock
+        domains), crossing only through buffered bridges.
 
 - [ ] **An `output_device` module: the ring as its own thing** (Matthew,
       2026-11-20: "the buffer could in fact be a separate module from the

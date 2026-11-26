@@ -6,7 +6,11 @@ The rest of this spec describes the reference as it behaves. Where an entry
 here changes something, the entry wins for the rebuild. Module files still
 describe the reference's ports, so read them through these entries.
 
-## D1 — Gate ports become cv ports, with a threshold pair on each module
+Entries are numbered R1, R2 … (R for rebuild), so they don't collide with
+the D-numbered decisions in older design notes such as
+`docs/output-device-scope.md`.
+
+## R1 — Gate ports become cv ports, with a threshold pair on each module
 
 **Status:** decided 2026-11-27 (Matthew), with every point settled.
 
@@ -74,7 +78,7 @@ separate kind adds nothing beyond the refused cable.
   an average (engine §3.5), so audio patched into one would average out to
   almost nothing. Refusing that cable prevents a silent mistake.
 
-### The clock under D1
+### The clock under R1
 
 - **A short "blip" needs nothing new.** `clock` already sends evenly spaced
   0/1 pulses, and `pulse_width` sets how long each one lasts (UI 0.01…0.99
@@ -105,10 +109,9 @@ separate kind adds nothing beyond the refused cable.
 3. **Wire colours:** one colour for every gate and trigger wire, clocks
    included, distinct from cv and audio.
 
-## D2 — Several audio devices at once, mixed in one patch
+## R2 — Several audio devices at once, mixed in one patch
 
-**Status:** proposed 2026-11-27 (Matthew). One point is open: what sets
-the timing.
+**Status:** decided 2026-11-27 (Matthew).
 
 **Scope:** the rebuild.
 
@@ -123,7 +126,7 @@ one or two outputs, all mixed together.
 - **Device modules.** There is one input module and one output module per
   audio device. Channel jacks open as they are needed: there is always one
   spare jack beyond those in use (4 connected, 5 shown), up to the device's
-  channel count, at most 8.
+  channel count as the device reports it (2 if it can't say), at most 8.
 - **One timing source drives the patch.** Each time it ticks, the whole
   patch renders one block. Every module renders once per block, so a clock
   nobody hears keeps time and every channel stays sample-aligned.
@@ -140,7 +143,7 @@ one or two outputs, all mixed together.
   ordinary patching.
 - **Audio system: WASAPI**, which opens any number of devices at once.
   ASIO normally allows one device at a time.
-- **Clock measurements (proposed).** Every device callback is timestamped
+- **Clock measurements.** Every device callback is timestamped
   with the processor's high-resolution counter. That measures each device's
   real sample rate and timing jitter against one neutral reference, which
   is still relative to the motherboard's crystal.
@@ -148,24 +151,36 @@ one or two outputs, all mixed together.
   - The resamplers use them to lock on quickly.
   - They diagnose drops without hand measurement.
 
-### Open: what sets the timing
+### What sets the timing (decided)
 
-Matthew would like to pick the timing source per patch, with the processor
-clock as one of the options.
+- **Any audio device, picked per patch.** The default is the main output.
+  Its hardware calls back once per block, which is the steadiest heartbeat
+  a PC offers for audio, and that device needs no resampler.
+- **The processor clock is the referee**, not the timing source: it
+  timestamps every device callback (the clock measurements above).
+- **The processor clock as the timing source is left out of the first
+  version.**
+  - Every device, the main output included, would then need a resampler.
+  - Rendering would run on a timer. Windows wakes timer threads late by a
+    millisecond or more under load, and riding that out takes extra
+    buffering.
+  - The counter is no more accurate than a sound card's crystal: both
+    typically sit within ±20–50 ppm. The RTC is the 32 kHz watch crystal
+    that keeps the date while the PC is off, and it isn't used for fine
+    timing.
+  - At 44.1 kHz, devices drift apart by about 1–2 samples a second
+    whichever one leads.
+  - Matthew wants to talk this through together with related clock ideas
+    (TODO.md, *Plan together first*).
 
-- **An audio device** (default: the main output). Its hardware calls back
-  once per block, which is the steadiest heartbeat a PC offers for audio.
-  That device needs no resampler; every other device follows.
-- **The processor clock.**
-  - No device is privileged.
-  - Every device, the main output included, then follows through a
-    resampler and buffer.
-  - Rendering runs on a timer, and Windows wakes timer threads late by up
-    to a millisecond or more under load. Riding that out needs extra
-    buffering, which adds latency.
-  - It is no more accurate. The counter comes from the motherboard's
-    crystal, the same class of part as a sound card's, typically within
-    ±20–50 ppm. The RTC is the 32 kHz watch crystal that keeps the date
-    while the PC is off, and it isn't used for fine timing.
-  - Devices drift apart by about 1–2 samples a second at 44.1 kHz whichever
-    one leads.
+### Builds on
+
+The Python version's output-device design (`docs/output-device-scope.md`,
+decided 2026-11-20, not built) settled several things that carry over:
+- one module per device, owning that device's buffer;
+- channels as the device reports them;
+- a second module claiming the same device is refused.
+
+Following devices are corrected by varispeed, that note's "bend" actuator.
+At drift of ±50 ppm the pitch moves by under a tenth of a cent, so the
+note's pitch-preserving "hold" actuator isn't needed for drift.

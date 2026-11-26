@@ -46,31 +46,39 @@ was counted at df7b46c for this snapshot, not copied from an entry.
 
 ---
 
-## 2026-11-27 — rebuild decision D2 proposed: several audio devices in one patch
+## 2026-11-27 — rebuild decision R2: several audio devices in one patch
 
 Matthew wants several multi-channel devices mixed in one patch, for example
 three 4-channel inputs and one or two outputs.
 
-- **Proposed:**
+- **Decided:**
   - one input and one output module per device, with one spare channel jack
     beyond those in use, up to the device's channel count (at most 8);
-  - one timing source pulls the patch once per block;
-  - every other device follows through a buffer with a resampler, so
-    nothing drops out, at a few milliseconds of fixed delay each;
+  - one timing source pulls the patch once per block. It is any audio
+    device, picked per patch, with the main output as the default;
+  - every other device follows through a buffer with a varispeed
+    resampler, so nothing drops out, at a few milliseconds of fixed delay
+    each;
+  - the processor clock is the referee: it timestamps every device callback
+    to measure each device's real rate and jitter;
   - WASAPI rather than ASIO.
-- **Open: the timing source.** Matthew asked for a per-patch choice that
-  includes the processor clock. I pushed back on making the processor clock
-  the conductor:
-  - every device would then need a resampler;
-  - timer wake-ups jitter, which costs extra buffering;
-  - the counter is just another crystal, no more accurate than a sound
+- **Pushed back, and left out of the first version:** the processor clock
+  as the timing source.
+  - Every device would then need a resampler.
+  - Timer wake-ups jitter, which costs extra buffering.
+  - The counter is just another crystal, no more accurate than a sound
     card's.
-  I suggested it as the referee instead: timestamp every device callback
-  to measure each device's real rate and jitter.
-- Recorded in `docs/spec/rebuild-decisions.md` (D2). TODO.md has the open
-  point.
+  Matthew wants to talk it through with related ideas, so TODO.md has a
+  talk-through item under *Plan together first*. The ideas are timing
+  signals from each source, a stretch output that follows an external clock
+  (Paulstretch for extreme stretches), and independent loops on their own
+  device clocks.
+- **Renamed** the rebuild decisions from D1/D2 to R1/R2, so they don't
+  collide with `docs/output-device-scope.md`'s D1–D6. R2 notes that it
+  builds on that design.
+- Recorded in `docs/spec/rebuild-decisions.md` (R2).
 
-## 2026-11-27 — rebuild decision D1: gate ports become cv ports
+## 2026-11-27 — rebuild decision R1: gate ports become cv ports
 
 Matthew's design call for the C# / C++ rebuild, talked through in chat: drop
 the `gate` kind, make every gate port a cv port, and set the gate threshold
@@ -92,7 +100,7 @@ on the module, shown on the node.
     kind;
   - `audio` stays its own kind.
 - **The clock:** Matthew's "brief blip" clock already exists: evenly spaced
-  pulses, with `pulse_width` as the length. Under D1 its output is cv. Keep
+  pulses, with `pulse_width` as the length. Under R1 its output is cv. Keep
   the default at 0.5:
   - 36 example clock cables use the pulse length, 12 of them into
     `adsr.gate`, and a blip would turn those notes into plucks;
@@ -100,7 +108,7 @@ on the module, shown on the node.
     its height.
 - **Recorded in** `docs/spec/rebuild-decisions.md` (new). Engine §3.2 and
   §4.1 and the README point to it. TODO.md holds it as a decided item.
-- Nothing in the Python changes. Under D1, existing patches load and sound
+- Nothing in the Python changes. Under R1, existing patches load and sound
   the same.
 
 ## 2026-11-26 — docs/spec/: a functional spec for a C# or C++ rebuild
